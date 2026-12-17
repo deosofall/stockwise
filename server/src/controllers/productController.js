@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
+const { getStockStatus } = require('../models/Product');
 const ApiError = require('../utils/ApiError');
 
 const STATUS_FILTERS = ['in-stock', 'low-stock', 'out-of-stock'];
@@ -101,16 +102,45 @@ async function getStats(req, res) {
     .sort({ quantity: 1, name: 1 })
     .limit(10);
 
+  // The 8 products closest to (or below) their minimum level, ranked by
+  // coverage = quantity / minimumStock. A minimum of 0 means "never low",
+  // so those products are ranked last.
+  const stockLevels = await Product.aggregate([
+    {
+      $addFields: {
+        coverage: {
+          $cond: [
+            { $gt: ['$minimumStock', 0] },
+            { $divide: ['$quantity', '$minimumStock'] },
+            Number.MAX_SAFE_INTEGER,
+          ],
+        },
+      },
+    },
+    { $sort: { coverage: 1, name: 1 } },
+    { $limit: 8 },
+    { $project: { _id: 0, id: { $toString: '$_id' }, name: 1, sku: 1, quantity: 1, minimumStock: 1 } },
+  ]);
+
+  const totalProducts = totals?.totalProducts ?? 0;
+  const lowStock = totals?.lowStock ?? 0;
+  const outOfStock = totals?.outOfStock ?? 0;
+
   res.json({
     success: true,
     data: {
-      totalProducts: totals?.totalProducts ?? 0,
+      totalProducts,
       totalUnits: totals?.totalUnits ?? 0,
       inventoryValue: Math.round((totals?.inventoryValue ?? 0) * 100) / 100,
-      lowStock: totals?.lowStock ?? 0,
-      outOfStock: totals?.outOfStock ?? 0,
+      inStock: totalProducts - lowStock - outOfStock,
+      lowStock,
+      outOfStock,
       byCategory,
       needsRestock,
+      stockLevels: stockLevels.map((p) => ({
+        ...p,
+        status: getStockStatus(p.quantity, p.minimumStock),
+      })),
     },
   });
 }

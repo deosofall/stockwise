@@ -216,6 +216,19 @@ describe('GET /api/products/stats and /categories', () => {
       outOfStock: 1,
     });
     assert.equal(res.body.data.needsRestock.length, 2);
+    assert.equal(res.body.data.inStock, 1);
+
+    // stockLevels: ranked by quantity / minimumStock, lowest coverage first.
+    const levels = res.body.data.stockLevels;
+    assert.deepEqual(
+      levels.map((p) => [p.sku, p.status]),
+      [
+        ['S-3', 'Out of Stock'],
+        ['S-2', 'Low Stock'],
+        ['S-1', 'In Stock'],
+      ]
+    );
+    assert.equal(typeof levels[0].id, 'string');
     assert.deepEqual(res.body.data.byCategory.map((c) => c.category), ['Electronics', 'Pantry']);
 
     const categories = await request(app).get('/api/products/categories');

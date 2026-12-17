@@ -20,7 +20,8 @@ Many small shops and offices still track stock in notebooks or spreadsheets. The
 
 | Feature | Description |
 | --- | --- |
-| **Dashboard** | Total products, units in stock, total inventory value (₹), low-stock and out-of-stock counts, a "needs restocking" list and stock value by category. Cards link to filtered views. |
+| **Dashboard** | Total products, units in stock, total inventory value (₹), low-stock and out-of-stock counts. Cards link to filtered views. |
+| **Charts** | **Stock health** (one bar split into in / low / out of stock), **Inventory value by category** (bar chart) and **Stock vs minimum level** (bars with a marker at each product's minimum). Every chart has hover tooltips, a legend and a **Chart / Table** switch. |
 | **Add product** | Form with client-side **and** server-side validation. Field-level error messages. |
 | **View products** | Inventory table with SKU, supplier, quantity, minimum stock, unit price, stock value and status badge. |
 | **Edit product** | Pre-filled form; only changed data is sent. Duplicate SKUs are rejected. |
@@ -42,6 +43,7 @@ Many small shops and offices still track stock in notebooks or spreadsheets. The
 | Database | **MongoDB** (Atlas) + **Mongoose 9** | Schema validation, unique index on SKU, aggregation for dashboard stats |
 | Testing | Node test runner + Supertest + mongodb-memory-server (API); Vitest (frontend) | Tests run against a real, throwaway MongoDB |
 | Styling | Plain CSS with CSS variables | No UI library, so every style is easy to explain |
+| Charts | Hand-built with React + CSS (no chart library) | Small bundle, and every part can be explained line by line |
 
 ## 4. Architecture
 
@@ -78,6 +80,7 @@ stockwise/
 ├── client/                      # React frontend (Vite)
 │   └── src/
 │       ├── components/          # Reusable UI: ProductForm, ProductTable, Modal, Toast, StatCard…
+│       │   └── charts/          # Dashboard charts, ChartCard frame, useTooltip hook
 │       ├── pages/               # Screens: Dashboard, Products, NotFound
 │       ├── services/            # api.js (Axios instance) + productService.js (all API calls)
 │       ├── hooks/               # useDebounce
@@ -108,7 +111,7 @@ Base URL: `http://localhost:5000/api`
 | --- | --- | --- | --- | --- |
 | GET | `/health` | Server + database status | 200 | |
 | GET | `/products` | List products. Query: `search`, `category`, `status` (`in-stock`/`low-stock`/`out-of-stock`), `sort` (`name`, `-quantity`, …) | 200 | 400 bad status/sort |
-| GET | `/products/stats` | Dashboard numbers, per-category totals, restock list | 200 | |
+| GET | `/products/stats` | Dashboard numbers, status counts, per-category totals, restock list, and the 8 products with the lowest quantity ÷ minimum (`stockLevels`) for the chart | 200 | |
 | GET | `/products/categories` | Distinct category names | 200 | |
 | GET | `/products/:id` | One product | 200 | 400 invalid id, 404 |
 | POST | `/products` | Create a product | 201 | 400 validation, 409 duplicate SKU |
@@ -250,6 +253,8 @@ Tested in the browser with the frontend and API running together:
 | Workflow | Result |
 | --- | --- |
 | Dashboard loads stats from the API | ✅ |
+| Charts show correct values; hover tooltips appear; Chart / Table switch shows the same numbers as a table | ✅ |
+| Dashboard on a 375px-wide phone screen: no sideways scrolling; long product names are shortened with "…" and shown in full in the tooltip | ✅ |
 | Clicking the "Low stock" card opens the Products page filtered to low stock | ✅ |
 | Submitting an empty Add form shows an error on every required field and sends no request | ✅ |
 | Adding a product whose SKU already exists shows the server's error on the SKU field | ✅ |
@@ -269,6 +274,8 @@ Tested in the browser with the frontend and API running together:
 | Stock buttons on a product deleted elsewhere kept failing with 404 | The list on screen was stale. | On a 404 the list reloads automatically. |
 | Duplicate-SKU message read *"A product with this sku already exists"* | Raw field name used in the message. | Error handler maps field names to labels ("SKU"). |
 | Dashboard showed *"1 products · 31 units"* | No singular form. | Added singular/plural handling. |
+| In "Stock vs minimum level", the number at the end of a bar overlapped the minimum marker | Both were drawn on the same line. | Moved the numbers into their own column (`in stock / minimum`). |
+| The first status colours (muted green / brown / dark red) were hard to tell apart for colour-blind users | Low-stock and out-of-stock colours were too similar under deuteranopia. | Picked new status colours that pass a colour-vision-deficiency check; every colour also has a text label. |
 | The modal's Escape-key listener was re-attached on every render | Parent passes a new `onClose` function each render. | Store the latest `onClose` in a ref so the effect runs once. |
 
 ## 8. Validation and error handling
