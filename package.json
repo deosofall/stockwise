@@ -1,0 +1,19 @@
+{
+  "name": "stockwise",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StockWise - MERN inventory and stock management system",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "server": "npm run dev --prefix server",
+    "client": "npm run dev --prefix client",
+    "seed": "npm run seed --prefix server",
+    "test": "npm test --prefix server && npm test --prefix client",
+    "build": "npm run build --prefix client"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
