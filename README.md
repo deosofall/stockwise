@@ -154,7 +154,7 @@ Example error response:
 ### Step 1 – Get the code
 
 ```bash
-git clone https://github.com/<your-username>/stockwise.git
+git clone https://github.com/deosofall/stockwise.git
 cd stockwise
 npm run install:all
 ```
