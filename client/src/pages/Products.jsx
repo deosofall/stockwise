@@ -161,7 +161,7 @@ export default function Products() {
           <p className="muted">Add, update and track every item you stock.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
-          + Add product
+          Add product
         </button>
       </div>
 
@@ -217,7 +217,7 @@ export default function Products() {
               message="Add your first product to start tracking stock."
               action={
                 <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
-                  + Add product
+                  Add product
                 </button>
               }
             />
