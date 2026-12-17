@@ -29,6 +29,7 @@ Many small shops and offices still track stock in notebooks or spreadsheets. The
 | **Quick stock adjust** | `−` / `+` buttons update quantity atomically on the server; quantity can never go below 0. |
 | **Search** | By product name or SKU, case-insensitive, debounced (300 ms). |
 | **Filters & sorting** | By category, by stock status, and sort by name / quantity / price / newest. Filters live in the URL, so they survive a refresh and can be linked. |
+| **Export CSV** | Downloads the products currently shown (search and filters apply) as a file that opens in Excel. |
 | **Low-stock alerts** | `quantity <= minimumStock` → Low Stock; `quantity <= 0` → Out of Stock. |
 | **Feedback** | Loading spinners, empty states, error states with "Try again", and toast notifications. |
 
@@ -99,7 +100,7 @@ stockwise/
 │   │   └── server.js            # Connects DB and starts listening
 │   ├── scripts/                 # seed.js + sample data
 │   └── tests/                   # API tests
-├── docs/                        # Screenshots + Code0 guide
+├── docs/                        # App screenshots + Code0 session screenshots
 └── package.json                 # Root scripts to run both apps together
 ```
 
@@ -182,6 +183,8 @@ CLIENT_URL=http://localhost:5173
 ```
 
 > `.env` is in `.gitignore`, so your password is never committed.
+>
+> If your password contains symbols such as `@`, `:`, `/` or `#`, they must be [percent-encoded](https://www.mongodb.com/docs/manual/reference/connection-string/) (for example `@` becomes `%40`). A password with only letters and numbers avoids this.
 
 ### Step 4 – (Optional) Load sample data
 
@@ -202,7 +205,7 @@ This starts both apps:
 - Frontend: <http://localhost:5173>
 - API: <http://localhost:5000/api/health>
 
-> **No database yet?** If `MONGO_URI` is left empty, the server starts a temporary in-memory MongoDB with sample data. The first run downloads a MongoDB binary (large, a few hundred MB). Data is lost when the server stops, so use Atlas for real use.
+> **No database yet?** If `MONGO_URI` is left empty, the server starts a temporary in-memory MongoDB with sample data. The first run downloads a MongoDB binary (close to 900 MB on Windows). Data is lost when the server stops, so use Atlas for real use.
 
 ### All scripts (run from the root folder)
 
@@ -244,7 +247,11 @@ npm test
 - partial updates, stock add/remove, refusing to remove more stock than exists
 - delete, and deleting twice
 
-**Frontend – 7 tests** (`client/src/utils/validateProduct.test.js`) for form validation and payload conversion.
+**Frontend – 28 tests** (`client/src/utils/*.test.js`):
+
+- form validation and payload conversion (7)
+- number and currency formatting (15)
+- CSV export: escaping, formula protection, columns and empty lists (6)
 
 ### Manual end-to-end testing
 
@@ -263,6 +270,7 @@ Tested in the browser with the frontend and API running together:
 | Search "speak" finds "Bluetooth Speaker"; URL updates to `?search=speak` | ✅ |
 | Edit with a negative price is blocked; editing price to 1999 updates price and stock value | ✅ |
 | Delete asks for confirmation, then removes the product | ✅ |
+| Export CSV contains only the filtered products; commas and quotes in names are kept in one cell; the button is disabled when there are no results | ✅ |
 | Backend stopped → page shows "Cannot reach the server" with a Try again button | ✅ |
 
 ### Bugs found and fixed during testing
@@ -273,6 +281,9 @@ Tested in the browser with the frontend and API running together:
 | With the backend down, the UI said *"Request failed (502)"* | The Vite dev proxy answers 502 when the API is unreachable, so the error looked like a server reply. | The Axios interceptor treats 502/503/504 with no API message as a connection problem. |
 | Stock buttons on a product deleted elsewhere kept failing with 404 | The list on screen was stale. | On a 404 the list reloads automatically. |
 | Duplicate-SKU message read *"A product with this sku already exists"* | Raw field name used in the message. | Error handler maps field names to labels ("SKU"). |
+| The new Export CSV button pushed "Add product" into the middle of the page | The page header spreads its items apart, and the new button was a third item. | Grouped both buttons in one container. |
+| A product name such as `=1+1` would run as a formula when the CSV is opened in Excel | Text was exported as typed. | Such text now gets a leading apostrophe, so Excel treats it as text. |
+| Seeding failed with *"querySrv ENOTFOUND"* | Symbols such as `@` in a database password split the connection string in the wrong place. | Documented percent-encoding in the setup steps. |
 | Dashboard showed *"1 products · 31 units"* | No singular form. | Added singular/plural handling. |
 | In "Stock vs minimum level", the number at the end of a bar overlapped the minimum marker | Both were drawn on the same line. | Moved the numbers into their own column (`in stock / minimum`). |
 | The first status colours (muted green / brown / dark red) were hard to tell apart for colour-blind users | Low-stock and out-of-stock colours were too similar under deuteranopia. | Picked new status colours that pass a colour-vision-deficiency check; every colour also has a text label. |
@@ -299,23 +310,68 @@ Tested in the browser with the frontend and API running together:
 
 ## 10. Code0 usage experience
 
-> **TODO (candidate):** fill this section in from your real Code0 session.
-> The step-by-step guide with ready-to-use prompts is in [docs/CODE0_GUIDE.md](docs/CODE0_GUIDE.md).
-> Save your Code0 screenshots in `docs/code0/`.
+Code0 (CodeZero by Frigga Labs) is an AI engineering extension for VS Code. I used its **Chat** with the **Code-Zero** agent and a free model through **OpenRouter**, and ran three development activities on this repository. The screenshots are from that session.
 
-Code0 (CodeZero by Frigga Labs) is an AI engineering extension for VS Code. It indexes the repository into a code graph, and its lead agent can hand tasks to specialist agents (PR Reviewer, Security Reviewer, Bug Hunter, Test Writer, Git Helper).
+**Other AI assistance:** much of the base application was built with Claude Code before these activities. Claude Code also helped run the checks listed under "Verification" and write the follow-up fixes.
 
-| # | Activity | What I asked Code0 | How it helped | What I verified myself | Outcome |
-| --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+### Activity 1 – Unit tests for the formatting functions
 
-**Overall experience:** _(2–4 sentences: what worked well, where you had to correct it, and whether you would use it again)_
+**Prompt:** *"Add Vitest unit tests for client/src/utils/format.js in a new file client/src/utils/format.test.js. Cover formatCurrency, formatNumber and formatCompactCurrency with zero, decimals, 244770 and invalid input such as "abc" and undefined. Do not change format.js."*
 
-**Other AI assistance:** Parts of this project were also developed with help from an AI coding assistant (Claude Code). All code was run, tested and reviewed before submission.
+- **How Code0 helped:** it read the existing code, checked what Node really outputs for Indian number formatting, and wrote 15 tests.
+- **Verification:**
+  - All 15 new tests pass, and `format.js` was not changed.
+  - Code0 also said that the server test suite was failing. Re-running it showed all 30 server tests passing, so that statement was wrong.
+  - Three tests were named "formats whole numbers" but used `1234.567`, which is a decimal.
+- **Outcome:** tests kept, with the three misleading names corrected.
+
+![Code0 summary of the unit tests](docs/code0/1-unit-tests.jpg)
+
+### Activity 2 – Export CSV feature
+
+**Prompt:** *"Add an "Export CSV" button next to "Add product" on client/src/pages/Products.jsx. It should download the currently shown (filtered) products with the columns Name, SKU, Category, Quantity, Minimum stock, Price and Status. Put the CSV logic in client/src/utils/exportCsv.js, escape commas and quotes correctly, and add no new packages."*
+
+- **How Code0 helped:** it wrote the CSV code, added the button and its notification, then ran the build and the tests. Several of its edits to `Products.jsx` failed to apply, so it rewrote the file. The Git diff confirmed that only the export code had been added.
+- **Verification:**
+  - With the Furniture filter on, the file contained only Furniture products.
+  - A product named `Cable, USB "C" 1m` stayed in one correctly escaped cell.
+  - The new button pushed **Add product** into the middle of the page.
+  - A product name starting with `=` would have run as a formula in Excel.
+- **Outcome:** feature kept, with these fixes added: both buttons grouped on the right, formula protection, correct display of characters like ₹ in Excel, the button disabled when there is nothing to export, and 6 new tests.
+
+![Code0 summary of the Export CSV change](docs/code0/2-export-csv.jpg)
+
+| As generated by Code0 | After the fix |
+| --- | --- |
+| ![Add product button in the middle of the page](docs/code0/export-button-before.jpg) | ![Both buttons grouped on the right](docs/code0/export-button-after.jpg) |
+
+### Activity 3 – Bug review of the new code
+
+**Prompt:** *"Review client/src/utils/exportCsv.js and client/src/pages/Products.jsx for bugs and edge cases. List each problem with the file, the line and steps to reproduce it. Do not change any code yet."*
+
+- **How Code0 helped:** the first attempt returned no answer. The second listed six possible problems with steps to reproduce, which made them quick to check.
+- **Verification:** each one was checked against the code or the running app:
+
+| Code0's report | Result |
+| --- | --- |
+| Double quotes may not be escaped properly | **False alarm.** `John "Doe" Smith` is exported correctly, and a test now covers it. |
+| `buildCsv(null)` throws an error | **True, but cannot happen in the app.** The page always passes a list. |
+| "Clear filters" may leave the search text in the URL | **Harmless.** It stays for about 0.3 seconds, then clears itself. |
+| Confusing comment in the category dropdown code | **False alarm.** There is no such comment. |
+| Loader and empty message could appear together | **False alarm.** The code can only show one of them at a time. |
+| Export button placement is inconsistent | **Real.** Fixed, as shown in activity 2. |
+
+- **Outcome:** one real problem fixed. The review did not mention the Excel formula risk, which was found separately.
+
+![Code0 bug review, first part](docs/code0/3-bug-review.jpg)
+
+![Code0 bug review, summary](docs/code0/3-bug-review-summary.jpg)
+
+### Overall experience
+
+- **Worked well:** Code0 explored the project by itself, followed its existing style, and produced a working feature and useful tests from short prompts.
+- **Needed care:** it made one wrong claim about the tests, missed a layout problem, and three of its six bug reports were false alarms.
+- **Lesson:** its output is a good first draft, but every claim needs to be checked by running the code.
 
 ---
 

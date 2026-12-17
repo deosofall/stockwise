@@ -158,6 +158,11 @@ main.container {
   margin: 4px 0 0;
 }
 
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

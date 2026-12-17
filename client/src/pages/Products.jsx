@@ -15,6 +15,7 @@ import {
   getProducts,
   updateProduct,
 } from '../services/productService';
+import { buildCsv, downloadCsv } from '../utils/exportCsv';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
@@ -151,6 +152,12 @@ export default function Products() {
     }
   };
 
+  // Exports exactly the rows on screen, so search and filters apply.
+  const handleExportCsv = () => {
+    downloadCsv(buildCsv(products), 'products.csv');
+    toast.success(`Exported ${products.length} product${products.length === 1 ? '' : 's'}`);
+  };
+
   const hasFilters = Boolean(search || category || status);
 
   return (
@@ -160,9 +167,19 @@ export default function Products() {
           <h1>Products</h1>
           <p className="muted">Add, update and track every item you stock.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
-          Add product
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleExportCsv}
+            disabled={loading || Boolean(error) || products.length === 0}
+          >
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
+            Add product
+          </button>
+        </div>
       </div>
 
       <div className="card">
